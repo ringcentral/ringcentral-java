@@ -30,7 +30,7 @@ public class Utils {
     }
 
     private static String requestBodyToString(RequestBody requestBody) {
-        if (requestBody == null) {
+        if (requestBody == null || requestBody.isOneShot() || requestBody.isDuplex()) {
             return "";
         }
         Buffer buffer = new Buffer();

@@ -111,6 +111,21 @@ For simple apps, token auto refresh could be beneficial. So we provide a sugar m
 This method will start a background timer to refresh token for you every 30 minutes.
 You can customize the refresh period, for example, change it to every 50 minutes: `rc.autoRefresh(1000 * 60 * 50)`.
 
+### Client credentials
+
+Use an app configured for the OAuth client credentials grant. The two-argument `RestClient` constructor
+uses the production server. Pass a server URL as the third argument to select a different environment.
+
+```java
+RestClient rc = new RestClient(clientId, clientSecret);
+rc.authorize();
+AccountInfo account = rc.restapi().v2().accounts().get();
+```
+
+The SDK repeats the client credentials exchange on the next authenticated request after the access token
+expires. Call `rc.refresh()` to renew it immediately. If a request receives HTTP 401, the SDK renews
+the token and retries once when the request can be replayed.
+
 ## Code samples
 
 You can find [sample code for all the endpoints](./samples.md).

@@ -1,5 +1,6 @@
 package com.ringcentral;
 
+import com.google.gson.JsonParseException;
 import com.ringcentral.definitions.Attachment;
 import com.ringcentral.definitions.AuthorizeRequest;
 import com.ringcentral.definitions.GetTokenRequest;
@@ -17,6 +18,7 @@ import okio.BufferedSink;
 
 public class RestClient {
     public static final String PRODUCTION_SERVER = "https://platform.ringcentral.com";
+    private static final String CLIENT_CREDENTIALS = "client_credentials";
     private static final MediaType jsonMediaType =
             MediaType.parse("application/json; charset=utf-8");
     private static final MediaType textMediaType = MediaType.parse("text/plain; charset=utf-8");
@@ -25,8 +27,39 @@ public class RestClient {
     public String clientSecret;
     public String server;
     public OkHttpClient httpClient;
-    public TokenInfo token;
+    public volatile TokenInfo token;
     public List<HttpEventListener> httpEventListeners = new ArrayList<>();
+    private final Object authorizationLock = new Object();
+    private ClientCredentialsSession clientCredentialsSession;
+
+    private static final class ClientCredentialsSession {
+        final GetTokenRequest renewalRequest;
+        TokenInfo token;
+        long obtainedAt;
+        boolean rejected;
+
+        ClientCredentialsSession(GetTokenRequest request) {
+            renewalRequest =
+                    new GetTokenRequest()
+                            .grant_type(CLIENT_CREDENTIALS)
+                            .scope(request.scope)
+                            .endpoint_id(request.endpoint_id)
+                            .access_token_ttl(request.access_token_ttl);
+        }
+
+        boolean needsRenewal() {
+            return rejected
+                    || (token.expires_in != null
+                            && System.nanoTime() - obtainedAt
+                                    >= TimeUnit.SECONDS.toNanos(token.expires_in));
+        }
+
+        void reject(TokenInfo requestToken) {
+            if (token == requestToken) {
+                rejected = true;
+            }
+        }
+    }
 
     public RestClient(
             String clientId, String clientSecret, String server, OkHttpClient okHttpClient) {
@@ -64,9 +97,15 @@ public class RestClient {
                             @Override
                             public void run() {
                                 try {
-                                    refresh();
-                                } catch (IOException | RestException e) {
-                                    e.printStackTrace();
+                                    synchronized (authorizationLock) {
+                                        if (token != null) {
+                                            refresh();
+                                        }
+                                    }
+                                } catch (IOException | RestException | IllegalArgumentException e) {
+                                    logger.warning(
+                                            "OAuth token refresh failed: "
+                                                    + e.getClass().getSimpleName());
                                 }
                             }
                         },
@@ -79,11 +118,16 @@ public class RestClient {
     }
 
     public TokenInfo refresh() throws IOException, RestException {
-        GetTokenRequest getTokenRequest =
-                new GetTokenRequest()
-                        .grant_type("refresh_token")
-                        .refresh_token(token.refresh_token);
-        return authorize(getTokenRequest);
+        synchronized (authorizationLock) {
+            ClientCredentialsSession session = activeClientCredentialsSession();
+            if (session != null) {
+                return exchangeClientCredentials(session.renewalRequest, session);
+            }
+            return authorize(
+                    new GetTokenRequest()
+                            .grant_type("refresh_token")
+                            .refresh_token(token.refresh_token));
+        }
     }
 
     private String basicKey() {
@@ -94,29 +138,42 @@ public class RestClient {
                                         .getBytes()));
     }
 
-    private String authorizationHeader(String endpoint) {
-        if (endpoint.equals("/restapi/oauth/token") || endpoint.equals("/restapi/oauth/revoke")) {
-            return MessageFormat.format("Basic {0}", basicKey());
-        }
-        return MessageFormat.format("Bearer {0}", token.access_token);
+    private static boolean usesBasicAuth(String endpoint) {
+        return endpoint.equals("/restapi/oauth/token") || endpoint.equals("/restapi/oauth/revoke");
     }
 
     public void revoke() throws IOException, RestException {
-        if (token == null) {
-            return;
+        synchronized (authorizationLock) {
+            if (token == null) {
+                return;
+            }
+            RevokeTokenRequest revokeTokenRequest =
+                    new RevokeTokenRequest().token(token.access_token);
+            this.restapi(null).oauth().revoke().post(revokeTokenRequest);
+            token = null;
+            clientCredentialsSession = null;
         }
-        RevokeTokenRequest revokeTokenRequest = new RevokeTokenRequest().token(token.access_token);
-        this.restapi(null).oauth().revoke().post(revokeTokenRequest);
-        token = null;
+    }
+
+    /** Authorizes the application using its client ID and secret. */
+    public TokenInfo authorize() throws IOException, RestException {
+        return authorize(new GetTokenRequest().grant_type(CLIENT_CREDENTIALS));
     }
 
     public TokenInfo authorize(String authCode, String redirectUri)
+            throws IOException, RestException {
+        return authorize(authCode, redirectUri, null);
+    }
+
+    /** Exchanges an authorization code using the PKCE verifier from the authorization request. */
+    public TokenInfo authorize(String authCode, String redirectUri, String codeVerifier)
             throws IOException, RestException {
         GetTokenRequest getTokenRequest =
                 new GetTokenRequest()
                         .grant_type("authorization_code")
                         .code(authCode)
-                        .redirect_uri(redirectUri);
+                        .redirect_uri(redirectUri)
+                        .code_verifier(codeVerifier);
         return authorize(getTokenRequest);
     }
 
@@ -129,8 +186,50 @@ public class RestClient {
     }
 
     public TokenInfo authorize(GetTokenRequest getTokenRequest) throws IOException, RestException {
-        token = this.restapi(null).oauth().token().post(getTokenRequest);
-        return token;
+        synchronized (authorizationLock) {
+            if (CLIENT_CREDENTIALS.equals(getTokenRequest.grant_type)) {
+                return exchangeClientCredentials(
+                        getTokenRequest, new ClientCredentialsSession(getTokenRequest));
+            }
+            token = this.restapi(null).oauth().token().post(getTokenRequest);
+            clientCredentialsSession = null;
+            return token;
+        }
+    }
+
+    private ClientCredentialsSession activeClientCredentialsSession() {
+        // The public token field can be replaced by callers restoring their own token.
+        return clientCredentialsSession != null && clientCredentialsSession.token == token
+                ? clientCredentialsSession
+                : null;
+    }
+
+    private TokenInfo exchangeClientCredentials(
+            GetTokenRequest request, ClientCredentialsSession session)
+            throws IOException, RestException {
+        if (clientId == null
+                || clientId.isBlank()
+                || clientSecret == null
+                || clientSecret.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Client credentials authorization requires a client ID and secret");
+        }
+        long requestedAt = System.nanoTime();
+        TokenInfo issued;
+        try {
+            issued = this.restapi(null).oauth().token().post(request);
+        } catch (JsonParseException error) {
+            throw new IOException("Malformed OAuth token response", error);
+        }
+        if (issued == null || issued.access_token == null || issued.access_token.isBlank()) {
+            throw new IOException("OAuth token response did not contain an access token");
+        }
+        session.token = issued;
+        session.obtainedAt = requestedAt;
+        session.rejected = false;
+        clientCredentialsSession = session;
+        token = issued;
+        return issued;
     }
 
     public ResponseBody get(String endpoint) throws IOException, RestException {
@@ -365,12 +464,57 @@ public class RestClient {
                 String.format(
                         "RC-JAVA-SDK Java %s %s",
                         System.getProperty("java.version"), System.getProperty("os.name"));
-        Request request =
-                builder.addHeader("Authorization", authorizationHeader(endpoint))
-                        .addHeader("X-User-Agent", userAgentHeader)
-                        .build();
+        builder.addHeader("X-User-Agent", userAgentHeader);
+        ClientCredentialsSession session = null;
+        TokenInfo requestToken = null;
+        Request request;
+        if (usesBasicAuth(endpoint)) {
+            request = builder.header("Authorization", "Basic " + basicKey()).build();
+        } else {
+            synchronized (authorizationLock) {
+                session = activeClientCredentialsSession();
+                requestToken =
+                        session != null && session.needsRenewal()
+                                ? exchangeClientCredentials(session.renewalRequest, session)
+                                : token;
+                request =
+                        builder.header("Authorization", "Bearer " + requestToken.access_token)
+                                .build();
+            }
+        }
 
         Response response = httpClient.newCall(request).execute();
+        if (response.code() == 401 && session != null) {
+            Request retry = null;
+            synchronized (authorizationLock) {
+                if (session == activeClientCredentialsSession()) {
+                    session.reject(requestToken);
+                    RequestBody body = request.body();
+                    if (body == null || (!body.isOneShot() && !body.isDuplex())) {
+                        response.close();
+                        requestToken =
+                                session.rejected
+                                        ? exchangeClientCredentials(session.renewalRequest, session)
+                                        : session.token;
+                        retry =
+                                request.newBuilder()
+                                        .header(
+                                                "Authorization",
+                                                "Bearer " + requestToken.access_token)
+                                        .build();
+                    }
+                }
+            }
+            if (retry != null) {
+                request = retry;
+                response = httpClient.newCall(request).execute();
+                if (response.code() == 401) {
+                    synchronized (authorizationLock) {
+                        session.reject(requestToken);
+                    }
+                }
+            }
+        }
         int statusCode = response.code();
         if (statusCode < 200 || statusCode > 299) {
             throw new RestException(response, request);

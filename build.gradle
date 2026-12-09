@@ -88,6 +88,13 @@ test {
     }
 }
 
+tasks.register('oauthSmokeTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs a live OAuth smoke test for client credentials, authorization code, or JWT.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ringcentral.OAuthSmokeTest'
+}
+
 spotless {
     java {
         target 'src/*/java/**/*.java'

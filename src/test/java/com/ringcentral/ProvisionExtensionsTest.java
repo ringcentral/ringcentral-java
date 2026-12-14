@@ -19,10 +19,9 @@ public class ProvisionExtensionsTest {
 
         rc.authorize(System.getenv("RINGCENTRAL_JWT_TOKEN"));
 
-        rc.httpEventListeners.add(
-                (response, request) -> {
-                    String message = Utils.formatHttpMessage(response, request);
-                });
+        rc.httpEventListeners.add((response, request) -> {
+            String message = Utils.formatHttpMessage(response, request);
+        });
 
         GetExtensionInfoResponse getExtensionInfoResponse =
                 rc.restapi()

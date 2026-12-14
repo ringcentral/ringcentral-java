@@ -20,12 +20,11 @@ public class HttpEventTest {
         rc.authorize(System.getenv("RINGCENTRAL_JWT_TOKEN"));
 
         final int[] count = {0};
-        rc.httpEventListeners.add(
-                (response, request) -> {
-                    count[0] += 1;
-                    String httpMessage = Utils.formatHttpMessage(response, request);
-                    assertNotNull(httpMessage);
-                });
+        rc.httpEventListeners.add((response, request) -> {
+            count[0] += 1;
+            String httpMessage = Utils.formatHttpMessage(response, request);
+            assertNotNull(httpMessage);
+        });
 
         rc.restapi()
                 .account()

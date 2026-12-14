@@ -3,7 +3,7 @@ plugins {
     id 'java-library'
     id 'signing'
     id 'checkstyle'
-    id 'com.diffplug.spotless' version '8.4.0'
+    id 'com.diffplug.spotless' version '8.12.0'
 }
 
 group = 'com.ringcentral'
@@ -14,8 +14,8 @@ repositories {
 }
 
 dependencies {
-    api 'com.google.code.gson:gson:2.13.2'
-    api 'com.squareup.okhttp3:okhttp:5.3.2'
+    api 'com.google.code.gson:gson:2.15.0'
+    api 'com.squareup.okhttp3:okhttp-jvm:5.5.1'
     testImplementation 'junit:junit:4.13.2'
 }
 
@@ -91,7 +91,7 @@ test {
 spotless {
     java {
         target 'src/*/java/**/*.java'
-        googleJavaFormat('1.35.0').aosp()
+        googleJavaFormat('2.0.0').aosp()
         formatAnnotations()
         removeUnusedImports()
         trimTrailingWhitespace()
@@ -100,7 +100,7 @@ spotless {
 }
 
 checkstyle {
-    toolVersion = '13.4.0'
+    toolVersion = '14.5.0'
     configFile = file('config/checkstyle/checkstyle.xml')
 }
 

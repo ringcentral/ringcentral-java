@@ -32,30 +32,16 @@ The generated code is formatted by IntelliJ IDEA.
 
 ## Release a new version
 
-Update version numbers in `build.gradle`.
+Set these GitHub Actions repository secrets before the first automated release:
 
-```
-./gradlew publish
-```
+- `CENTRAL_TOKEN_USERNAME` and `CENTRAL_TOKEN_PASSWORD` contain a Sonatype Central Portal user token with publishing access to `com.ringcentral`.
+- `MAVEN_SIGNING_KEY` contains the ASCII-armored OpenPGP private signing key. Set `MAVEN_SIGNING_PASSWORD` to its passphrase if the key is protected. Maven Central uses the corresponding public key from a [supported keyserver](https://central.sonatype.org/publish/requirements/gpg/#distributing-your-public-key).
 
-Go to https://s01.oss.sonatype.org/#stagingRepositories
+Update the version in `build.gradle` and land the version bump on `main`. Wait for CI, then push a tag such as `3.5.0` on that commit. The tag must match the Gradle version exactly.
 
-Login, "Close" and "Release" the SDK.
+The **Publish Maven Central release** workflow tests the tagged commit, signs and publishes the bundle, and verifies the published artifact and its dependencies. It then creates the GitHub release for that tag. The Actions log contains the Sonatype deployment ID if you need to look it up in [Central Portal](https://central.sonatype.com/publishing/deployments).
 
-## New way to release a new version
-
-Update version numbers in `build.gradle`.
-
-```
-rm -rf ./build/staging-deploy
-./gradlew publish
-cd ./build/staging-deploy
-zip -r bundle.zip com/
-```
-
-Upload bundle.zip to https://central.sonatype.com/publishing
-
-After validation, don't forget to click the "Publish" button.
+For local staging with the configured Gradle signing key, run `./gradlew publishMavenJavaPublicationToLocalStagingRepository`. The files are written to `build/staging-deploy`.
 
 
 ## Code format and lint

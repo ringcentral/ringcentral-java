@@ -75,6 +75,10 @@ publishing {
 }
 
 signing {
+    def signingKey = providers.gradleProperty('signingKey')
+    if (signingKey.isPresent()) {
+        useInMemoryPgpKeys(signingKey.get(), providers.gradleProperty('signingPassword').orNull)
+    }
     sign publishing.publications.mavenJava
 }
 

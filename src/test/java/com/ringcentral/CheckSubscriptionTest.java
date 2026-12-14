@@ -1,11 +1,11 @@
 package com.ringcentral;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.ringcentral.definitions.SubscriptionInfo;
 import com.ringcentral.definitions.SubscriptionListResource;
 import java.io.IOException;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class CheckSubscriptionTest {
     @Test

@@ -1,11 +1,11 @@
 package com.ringcentral;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.ringcentral.definitions.IvrMenuInfo;
 import com.ringcentral.definitions.IvrMenuInfoCreate;
 import java.io.IOException;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class ProvisionIvrMenuTest {
     @Test

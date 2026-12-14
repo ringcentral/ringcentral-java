@@ -3,8 +3,8 @@ package com.ringcentral;
 import com.ringcentral.definitions.BulkDeleteUsersRequest;
 import com.ringcentral.definitions.BulkOperationExtensionReference;
 import java.io.IOException;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 public class V2Test {
     @Test
@@ -16,7 +16,7 @@ public class V2Test {
                         System.getenv("RINGCENTRAL_CLIENT_SECRET"),
                         System.getenv("RINGCENTRAL_SERVER_URL"));
         String path = rc.restapi().v2().accounts().path();
-        Assert.assertEquals("/restapi/v2/accounts/~", path);
+        Assertions.assertEquals("/restapi/v2/accounts/~", path);
     }
 
     @Test
@@ -54,12 +54,12 @@ public class V2Test {
                                         }
                                     }
                                 });
-        Assert.assertEquals(false, obj.keepAssetsInInventory);
-        Assert.assertEquals(1, obj.records.length);
-        Assert.assertEquals("123456", obj.records[0].id);
+        Assertions.assertEquals(false, obj.keepAssetsInInventory);
+        Assertions.assertEquals(1, obj.records.length);
+        Assertions.assertEquals("123456", obj.records[0].id);
 
         String str = Utils.gson.toJson(obj);
-        Assert.assertEquals("{\"keepAssetsInInventory\":false,\"records\":[null]}", str);
+        Assertions.assertEquals("{\"keepAssetsInInventory\":false,\"records\":[null]}", str);
     }
 
     @Test
@@ -71,12 +71,12 @@ public class V2Test {
                                 new BulkOperationExtensionReference[] {
                                     new BulkOperationExtensionReference().id("123456")
                                 });
-        Assert.assertEquals(false, obj.keepAssetsInInventory);
-        Assert.assertEquals(1, obj.records.length);
-        Assert.assertEquals("123456", obj.records[0].id);
+        Assertions.assertEquals(false, obj.keepAssetsInInventory);
+        Assertions.assertEquals(1, obj.records.length);
+        Assertions.assertEquals("123456", obj.records[0].id);
 
         String str = Utils.gson.toJson(obj);
-        Assert.assertEquals(
+        Assertions.assertEquals(
                 "{\"keepAssetsInInventory\":false,\"records\":[{\"id\":\"123456\"}]}", str);
     }
 }

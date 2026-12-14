@@ -1,6 +1,6 @@
 package com.ringcentral;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.ringcentral.definitions.Attachment;
 import com.ringcentral.definitions.CreateFaxMessageRequest;
@@ -10,7 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class FaxTest {
     @Test

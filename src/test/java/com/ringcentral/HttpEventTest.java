@@ -1,12 +1,12 @@
 package com.ringcentral;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.ringcentral.definitions.CreateInternalTextMessageRequest;
 import com.ringcentral.definitions.PagerCallerInfoRequest;
 import java.io.IOException;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class HttpEventTest {
     @Test

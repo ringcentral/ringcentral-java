@@ -5,8 +5,8 @@ import com.ringcentral.definitions.CreateUserProfileImageRequest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 public class BinaryTest {
     @Test
@@ -48,12 +48,12 @@ public class BinaryTest {
         rc.authorize(System.getenv("RINGCENTRAL_JWT_TOKEN"));
 
         byte[] bytes = rc.restapi().account().extension().profileImage("90x90").get();
-        Assert.assertNotNull(bytes);
-        Assert.assertTrue(bytes.length > 0);
+        Assertions.assertNotNull(bytes);
+        Assertions.assertTrue(bytes.length > 0);
 
         byte[] bytes2 = rc.restapi().account().extension().profileImage().list();
-        Assert.assertNotNull(bytes2);
-        Assert.assertTrue(bytes2.length > 0);
+        Assertions.assertNotNull(bytes2);
+        Assertions.assertTrue(bytes2.length > 0);
 
         rc.revoke();
     }

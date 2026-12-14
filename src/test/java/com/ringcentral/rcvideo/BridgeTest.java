@@ -5,15 +5,15 @@ import com.ringcentral.RestClient;
 import com.ringcentral.RestException;
 import com.ringcentral.definitions.BridgeResponse;
 import java.io.IOException;
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class BridgeTest {
     private RestClient rc;
 
-    @Before
+    @BeforeEach
     public void setUp() throws RestException, IOException {
         rc =
                 new RestClient(
@@ -23,7 +23,7 @@ public class BridgeTest {
         rc.authorize(System.getenv("RINGCENTRAL_JWT_TOKEN"));
     }
 
-    @After
+    @AfterEach
     public void revokeAccessToken() throws RestException, IOException {
         rc.revoke();
     }
@@ -37,11 +37,11 @@ public class BridgeTest {
                         .extension("~")
                         .bridges()
                         .post(ConstantContent.createBridgeRequest());
-        Assert.assertEquals(bridgeResponse.name, "RC Video Test");
-        Assert.assertEquals(bridgeResponse.type, "Instant");
-        Assert.assertNotNull(bridgeResponse.id);
+        Assertions.assertEquals(bridgeResponse.name, "RC Video Test");
+        Assertions.assertEquals(bridgeResponse.type, "Instant");
+        Assertions.assertNotNull(bridgeResponse.id);
         String deletedResponse = rc.rcvideo().v2().bridges(bridgeResponse.id).delete();
-        Assert.assertEquals("", deletedResponse);
+        Assertions.assertEquals("", deletedResponse);
     }
 
     @Test
@@ -54,10 +54,10 @@ public class BridgeTest {
                         .bridges()
                         .post(ConstantContent.createBridgeRequest());
         BridgeResponse bridgeResponseByGet = rc.rcvideo().v2().bridges(bridgeResponse.id).get();
-        Assert.assertEquals(bridgeResponse.name, bridgeResponseByGet.name);
-        Assert.assertEquals(bridgeResponse.type, bridgeResponseByGet.type);
+        Assertions.assertEquals(bridgeResponse.name, bridgeResponseByGet.name);
+        Assertions.assertEquals(bridgeResponse.type, bridgeResponseByGet.type);
         String deletedResponse = rc.rcvideo().v2().bridges(bridgeResponse.id).delete();
-        Assert.assertEquals("", deletedResponse);
+        Assertions.assertEquals("", deletedResponse);
     }
 
     @Test
@@ -70,7 +70,7 @@ public class BridgeTest {
                         .bridges()
                         .post(ConstantContent.createBridgeRequest());
         String deleteBridge = rc.rcvideo().v2().bridges(bridgeResponse.id).delete();
-        Assert.assertEquals("", deleteBridge);
+        Assertions.assertEquals("", deleteBridge);
     }
 
     @Test
@@ -87,17 +87,17 @@ public class BridgeTest {
                         .v2()
                         .bridges(bridgeResponse.id)
                         .patch(ConstantContent.updateBridgeRequest());
-        Assert.assertEquals("Update RC Video Test", updatedBridgeResponse.name);
+        Assertions.assertEquals("Update RC Video Test", updatedBridgeResponse.name);
         String deletedResponse = rc.rcvideo().v2().bridges(bridgeResponse.id).delete();
-        Assert.assertEquals("", deletedResponse);
+        Assertions.assertEquals("", deletedResponse);
     }
 
     @Test
     public void testFindDefaultBridge() throws RestException, IOException {
         BridgeResponse bridgeResponse =
                 rc.rcvideo().v2().account("~").extension("~").bridges().default1().get();
-        Assert.assertTrue(bridgeResponse.name.contains("Video meeting"));
-        Assert.assertEquals("PMI", bridgeResponse.type);
+        Assertions.assertTrue(bridgeResponse.name.contains("Video meeting"));
+        Assertions.assertEquals("PMI", bridgeResponse.type);
     }
 
     @Test
@@ -111,9 +111,9 @@ public class BridgeTest {
                         .post(ConstantContent.createBridgeRequest());
         BridgeResponse bridgeResponseByhost =
                 rc.rcvideo().v2().bridges().pin().pstn(bridgeResponse.pins.pstn.host).get();
-        Assert.assertEquals("RC Video Test", bridgeResponseByhost.name);
+        Assertions.assertEquals("RC Video Test", bridgeResponseByhost.name);
         String deletedResponse = rc.rcvideo().v2().bridges(bridgeResponse.id).delete();
-        Assert.assertEquals("", deletedResponse);
+        Assertions.assertEquals("", deletedResponse);
     }
 
     @Test
@@ -127,9 +127,9 @@ public class BridgeTest {
                         .post(ConstantContent.createBridgeRequest());
         BridgeResponse bridgeResponseByhost =
                 rc.rcvideo().v2().bridges().pin().pstn(bridgeResponse.pins.pstn.participant).get();
-        Assert.assertEquals("RC Video Test", bridgeResponseByhost.name);
+        Assertions.assertEquals("RC Video Test", bridgeResponseByhost.name);
         String deletedResponse = rc.rcvideo().v2().bridges(bridgeResponse.id).delete();
-        Assert.assertEquals("", deletedResponse);
+        Assertions.assertEquals("", deletedResponse);
     }
 
     @Test
@@ -143,8 +143,8 @@ public class BridgeTest {
                         .post(ConstantContent.createBridgeRequest());
         BridgeResponse bridgeResponseByhost =
                 rc.rcvideo().v2().bridges().pin().web(bridgeResponse.pins.web).get();
-        Assert.assertEquals("RC Video Test", bridgeResponseByhost.name);
+        Assertions.assertEquals("RC Video Test", bridgeResponseByhost.name);
         String deletedResponse = rc.rcvideo().v2().bridges(bridgeResponse.id).delete();
-        Assert.assertEquals("", deletedResponse);
+        Assertions.assertEquals("", deletedResponse);
     }
 }

@@ -35,8 +35,8 @@ please [submit a help ticket](https://developers.ringcentral.com/support/create-
 
 ## Installation
 
-This SDK is tested against JDK 11 so we recommend using the same. Earlier versions such as Java 8 should work as well,
-please report issues if you encounter any.
+The SDK targets Java 11. To contribute to this repository, use JDK 17 for tests and JDK 21 for formatting and lint.
+See [the developer notes](dev-notes.md) for commands.
 
 ### Gradle
 

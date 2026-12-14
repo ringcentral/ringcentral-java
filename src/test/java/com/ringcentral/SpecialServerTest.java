@@ -1,9 +1,9 @@
 package com.ringcentral;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import okhttp3.HttpUrl;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class SpecialServerTest {
     @Test

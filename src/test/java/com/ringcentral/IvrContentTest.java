@@ -8,8 +8,8 @@ import com.ringcentral.definitions.UpdateIVRPromptRequest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 public class IvrContentTest {
     @Test
@@ -24,11 +24,11 @@ public class IvrContentTest {
 
         IvrPrompts ivrPrompts = rc.restapi().account().ivrPrompts().list();
         PromptInfo promptInfo = rc.restapi().account().ivrPrompts(ivrPrompts.records[0].id).get();
-        Assert.assertNotNull(promptInfo.id);
-        Assert.assertEquals(promptInfo.id, ivrPrompts.records[0].id);
+        Assertions.assertNotNull(promptInfo.id);
+        Assertions.assertEquals(promptInfo.id, ivrPrompts.records[0].id);
 
         byte[] bytes = rc.get(promptInfo.contentUri).bytes();
-        Assert.assertTrue(bytes.length > 0);
+        Assertions.assertTrue(bytes.length > 0);
         rc.revoke();
     }
 
@@ -72,7 +72,7 @@ public class IvrContentTest {
 
         IvrPrompts ivrPrompts = rc.restapi().account().ivrPrompts().list();
         PromptInfo promptInfo = rc.restapi().account().ivrPrompts(ivrPrompts.records[0].id).get();
-        Assert.assertNotNull(promptInfo.id);
+        Assertions.assertNotNull(promptInfo.id);
 
         rc.restapi()
                 .account()

@@ -1,12 +1,12 @@
 package com.ringcentral;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.ringcentral.definitions.ContactInfoCreationRequest;
 import com.ringcentral.definitions.ExtensionCreationRequest;
 import com.ringcentral.definitions.GetExtensionInfoResponse;
 import java.io.IOException;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class ProvisionExtensionsTest {
     @Test

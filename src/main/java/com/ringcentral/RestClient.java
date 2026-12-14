@@ -25,7 +25,8 @@ public class RestClient {
     public String clientSecret;
     public String server;
     public OkHttpClient httpClient;
-    public TokenInfo token;
+    public volatile TokenInfo token;
+    private TokenInfo clientCredentialsToken;
     public List<HttpEventListener> httpEventListeners = new ArrayList<>();
 
     public RestClient(
@@ -79,10 +80,26 @@ public class RestClient {
     }
 
     public TokenInfo refresh() throws IOException, RestException {
+        TokenInfo currentToken;
+        boolean useClientCredentials;
+        synchronized (this) {
+            currentToken = token;
+            useClientCredentials = currentToken != null && currentToken == clientCredentialsToken;
+        }
+        if (useClientCredentials) {
+            TokenInfo renewed = exchangeClientCredentials();
+            synchronized (this) {
+                // Revocation or another authorization may have completed during the exchange.
+                if (token == currentToken && clientCredentialsToken == currentToken) {
+                    return storeToken(renewed, true);
+                }
+                return token;
+            }
+        }
         GetTokenRequest getTokenRequest =
                 new GetTokenRequest()
                         .grant_type("refresh_token")
-                        .refresh_token(token.refresh_token);
+                        .refresh_token(currentToken.refresh_token);
         return authorize(getTokenRequest);
     }
 
@@ -107,7 +124,17 @@ public class RestClient {
         }
         RevokeTokenRequest revokeTokenRequest = new RevokeTokenRequest().token(token.access_token);
         this.restapi(null).oauth().revoke().post(revokeTokenRequest);
-        token = null;
+        storeToken(null, false);
+    }
+
+    /** Authorizes the application using the configured client ID and secret. */
+    public TokenInfo authorize() throws IOException, RestException {
+        return storeToken(exchangeClientCredentials(), true);
+    }
+
+    private TokenInfo exchangeClientCredentials() throws IOException, RestException {
+        GetTokenRequest request = new GetTokenRequest().grant_type("client_credentials");
+        return this.restapi(null).oauth().token().post(request);
     }
 
     public TokenInfo authorize(String authCode, String redirectUri)
@@ -129,8 +156,13 @@ public class RestClient {
     }
 
     public TokenInfo authorize(GetTokenRequest getTokenRequest) throws IOException, RestException {
-        token = this.restapi(null).oauth().token().post(getTokenRequest);
-        return token;
+        return storeToken(this.restapi(null).oauth().token().post(getTokenRequest), false);
+    }
+
+    private synchronized TokenInfo storeToken(TokenInfo newToken, boolean clientCredentials) {
+        clientCredentialsToken = clientCredentials ? newToken : null;
+        token = newToken;
+        return newToken;
     }
 
     public ResponseBody get(String endpoint) throws IOException, RestException {

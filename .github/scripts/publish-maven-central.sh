@@ -20,10 +20,29 @@ for suffix in .jar -sources.jar -javadoc.jar .pom .module; do
     done
 done
 
+jar_sha256=$(shasum -a 256 "$staging_dir/$artifact_path/$artifact.jar" | awk '{print $1}')
+pom_sha256=$(shasum -a 256 "$staging_dir/$artifact_path/$artifact.pom" | awk '{print $1}')
+source_commit=$(git rev-parse HEAD)
+marker="<!-- maven-central-release: $source_commit $jar_sha256 $pom_sha256 -->"
+release=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+    jq -c --arg version "$version" 'first(.[][] | select(.tag_name == $version)) // {}')
+if [[ $(jq -r '.draft' <<< "$release") == false ]]; then
+    echo "GitHub release $version already exists."
+    exit 0
+fi
+if [[ $(jq -r '.body // ""' <<< "$release") == *'<!-- maven-central-release:'* ]]; then
+    if [[ $(jq -r '.body' <<< "$release") != *"$marker"* ]]; then
+        echo "The pending GitHub release differs from the tagged build: $version" >&2
+        exit 1
+    fi
+    echo "GitHub release $version is already queued for verification."
+    exit 0
+fi
+
 pom_status=$(curl --silent --show-error --retry 3 --max-time 30 \
     --output /dev/null --write-out '%{http_code}' "$central_url/$artifact.pom")
 case "$pom_status" in
-    200) echo "Maven Central already serves $artifact; verifying the staged artifacts." ;;
+    200) echo "Maven Central already serves $artifact." ;;
     404)
         : "${CENTRAL_TOKEN_USERNAME:?Set the CENTRAL_TOKEN_USERNAME GitHub Actions secret}"
         : "${CENTRAL_TOKEN_PASSWORD:?Set the CENTRAL_TOKEN_PASSWORD GitHub Actions secret}"
@@ -47,33 +66,27 @@ case "$pom_status" in
         fi
         echo "Sonatype deployment: $deployment_id"
 
-        deployment_state=
-        for ((attempt = 0; attempt < 60; attempt++)); do
-            status=$(publisher --retry 3 --request POST "$publisher_url/status?id=$deployment_id")
-            deployment_state=$(jq -er '.deploymentState' <<< "$status")
-            case "$deployment_state" in
-                PUBLISHED) break ;;
-                FAILED)
-                    jq -r '.errors // {}' <<< "$status" >&2
-                    exit 1 ;;
-                PENDING|VALIDATING|VALIDATED|PUBLISHING) sleep 15 ;;
-                *) echo "Unexpected Sonatype status: $deployment_state" >&2; exit 1 ;;
-            esac
-        done
-        if [[ "$deployment_state" != PUBLISHED ]]; then
-            echo "Sonatype deployment $deployment_id is still $deployment_state." >&2
-            exit 1
-        fi
         ;;
     *) echo "Unexpected Maven Central HTTP status: $pom_status" >&2; exit 1 ;;
 esac
 
-for suffix in .jar .pom; do
-    file="$artifact$suffix"
-    curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 10 --max-time 30 \
-        --output "$release_dir/$file" "$central_url/$file"
-    if ! cmp -s "$staging_dir/$artifact_path/$file" "$release_dir/$file"; then
-        echo "The Maven Central artifact differs from the tagged build: $file" >&2
-        exit 1
-    fi
-done
+notes_file="$release_dir/release-notes.md"
+if [[ $(jq -r '.draft' <<< "$release") == true ]]; then
+    jq -r '.body // ""' <<< "$release" > "$notes_file"
+    printf '\n%s\n' "$marker" >> "$notes_file"
+    gh release edit "$version" --repo "$GITHUB_REPOSITORY" --notes-file "$notes_file"
+else
+    previous_tag=$(git describe --tags --match '[0-9]*.[0-9]*.[0-9]*' --abbrev=0 HEAD^ 2>/dev/null || true)
+    {
+        printf '[Maven Central artifacts](%s/)\n' "$central_url"
+        if [[ -n "$previous_tag" ]]; then
+            printf '\n## Changes\n\n'
+            git log --no-merges --format='- %s (%h)' "$previous_tag..HEAD"
+            printf '\n[Full diff](https://github.com/%s/compare/%s...%s)\n' \
+                "$GITHUB_REPOSITORY" "$previous_tag" "$version"
+        fi
+        printf '\n%s\n' "$marker"
+    } > "$notes_file"
+    gh release create "$version" --repo "$GITHUB_REPOSITORY" --verify-tag \
+        --draft --title "$version" --notes-file "$notes_file"
+fi

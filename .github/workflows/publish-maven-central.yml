@@ -62,43 +62,9 @@ jobs:
                       exit 1
                   fi
                   ./gradlew --no-daemon publishMavenJavaPublicationToLocalStagingRepository
-            - name: Publish and verify Maven Central artifacts
+            - name: Submit Maven Central bundle and queue GitHub release
               env:
                   CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
                   CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
-              run: bash .github/scripts/publish-maven-central.sh "$GITHUB_REF_NAME"
-            - name: Verify dependency resolution from Maven Central
-              run: |
-                  mvn --batch-mode --no-transfer-progress \
-                      "-Dmaven.repo.local=$RUNNER_TEMP/central-consumer" \
-                      org.apache.maven.plugins:maven-dependency-plugin:3.9.0:get \
-                      "-Dartifact=com.ringcentral:ringcentral:$GITHUB_REF_NAME"
-            - name: Publish GitHub release
-              env:
                   GH_TOKEN: ${{ github.token }}
-              shell: bash
-              run: |
-                  published_at=$(curl --fail --silent --show-error --retry 3 --head \
-                      "https://repo.maven.apache.org/maven2/com/ringcentral/ringcentral/$GITHUB_REF_NAME/ringcentral-$GITHUB_REF_NAME.pom" |
-                      awk 'tolower($1) == "last-modified:" { print $3, $4, $5 }')
-                  test -n "$published_at"
-                  notes_file="$RUNNER_TEMP/release-notes.md"
-                  previous_tag=$(git describe --tags --match '[0-9]*.[0-9]*.[0-9]*' --abbrev=0 HEAD^ 2>/dev/null || true)
-                  {
-                      printf 'Published to Maven Central on **%s (UTC)**.\n\n' "$published_at"
-                      printf '[Maven Central artifacts](https://repo.maven.apache.org/maven2/com/ringcentral/ringcentral/%s/)\n' "$GITHUB_REF_NAME"
-                      if [[ -n "$previous_tag" ]]; then
-                          printf '\n## Changes\n\n'
-                          git log --no-merges --format='- %s (%h)' "$previous_tag..HEAD"
-                          printf '\n[Full diff](https://github.com/%s/compare/%s...%s)\n' \
-                              "$GITHUB_REPOSITORY" "$previous_tag" "$GITHUB_REF_NAME"
-                      fi
-                  } > "$notes_file"
-                  existing_draft=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-                      --json isDraft --jq .isDraft 2>/dev/null || true)
-                  case "$existing_draft" in
-                      true) gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest ;;
-                      false) echo 'GitHub release already exists.' ;;
-                      *) gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-                          --verify-tag --latest --title "$GITHUB_REF_NAME" --notes-file "$notes_file" ;;
-                  esac
+              run: bash .github/scripts/publish-maven-central.sh "$GITHUB_REF_NAME"

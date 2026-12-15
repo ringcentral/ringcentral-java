@@ -1,0 +1,26 @@
+name: Finalize published Maven Central releases
+
+on:
+    schedule:
+        - cron: '17,47 * * * *'
+    workflow_dispatch:
+
+concurrency:
+    group: finalize-maven-central-releases
+    cancel-in-progress: false
+
+jobs:
+    finalize:
+        if: github.repository == 'ringcentral/ringcentral-java' && github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - name: Publish drafts with verified Maven Central artifacts
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: bash .github/scripts/finalize-maven-releases.sh

@@ -41,7 +41,7 @@ Update the version in `build.gradle` and land the version bump on `main`. Wait f
 
 The **Publish Maven Central release** workflow tests the tagged commit, signs the bundle, submits it to Sonatype, and queues a draft GitHub release. Its log contains the deployment ID for [Central Portal](https://central.sonatype.com/publishing/deployments).
 
-The **Finalize published Maven Central releases** workflow checks pending drafts every 30 minutes. It verifies the published JAR and POM against the submitted build, checks dependency resolution, and publishes the GitHub release. You can also run this workflow manually once Maven Central serves the new version.
+Once Maven Central serves the new version, run **Finalize published Maven Central releases** manually to publish the GitHub release. It verifies the published JAR and POM against the submitted build and checks dependency resolution before publishing the draft.
 
 For local staging with the configured Gradle signing key, run `./gradlew publishMavenJavaPublicationToLocalStagingRepository`. The files are written to `build/staging-deploy`.
 

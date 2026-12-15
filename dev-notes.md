@@ -39,9 +39,7 @@ Set these GitHub Actions repository secrets before the first automated release:
 
 Update the version in `build.gradle` and land the version bump on `main`. Wait for CI, then push a tag such as `3.5.0` on that commit. The tag must match the Gradle version exactly.
 
-The **Publish Maven Central release** workflow tests the tagged commit, signs the bundle, submits it to Sonatype, and queues a draft GitHub release. Its log contains the deployment ID for [Central Portal](https://central.sonatype.com/publishing/deployments).
-
-Once Maven Central serves the new version, run **Finalize published Maven Central releases** manually to publish the GitHub release. It verifies the published JAR and POM against the submitted build and checks dependency resolution before publishing the draft.
+The **Publish Maven Central release** workflow tests the tagged commit, signs the bundle, and submits it to Sonatype for automatic publication. Once Sonatype accepts the bundle, the workflow publishes the GitHub release and exits. Sonatype publishes the artifact in the background. The workflow log contains the deployment ID for [Central Portal](https://central.sonatype.com/publishing/deployments).
 
 For local staging with the configured Gradle signing key, run `./gradlew publishMavenJavaPublicationToLocalStagingRepository`. The files are written to `build/staging-deploy`.
 
